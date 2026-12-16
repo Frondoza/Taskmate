@@ -36,7 +36,9 @@ public partial class Announcement : UserControl
 
     private void LoadAnnouncements()
     {
-        grid.DataSource = Database.Query("SELECT announcement_id,title AS Title,message AS Message,created_at AS Published FROM announcements WHERE user_id=1 ORDER BY created_at DESC");
+        grid.DataSource = Database.Query(
+    "SELECT announcement_id,title AS Title,message AS Message,created_at AS Published FROM announcements WHERE user_id=@uid ORDER BY created_at DESC",
+    Database.P("@uid", UserSession.UserId));
         if (grid.Columns["announcement_id"] != null) grid.Columns["announcement_id"].Visible = false;
     }
 
@@ -44,8 +46,11 @@ public partial class Announcement : UserControl
     {
         if (string.IsNullOrWhiteSpace(title.Text) || string.IsNullOrWhiteSpace(message.Text))
         { MessageBox.Show("Enter both a title and a message."); return; }
-        Database.Execute("INSERT INTO announcements(user_id,title,message) VALUES(1,@t,@m)",
-            Database.P("@t", title.Text.Trim()), Database.P("@m", message.Text.Trim()));
+        Database.Execute(
+            "INSERT INTO announcements(user_id,title,message) VALUES(@uid,@t,@m)",
+         Database.P("@uid", UserSession.UserId),
+         Database.P("@t", title.Text.Trim()),
+         Database.P("@m", message.Text.Trim()));
         title.Clear(); message.Clear(); LoadAnnouncements();
     }
 
@@ -61,7 +66,10 @@ public partial class Announcement : UserControl
         if (grid.CurrentRow?.Cells["announcement_id"].Value is null) { MessageBox.Show("Select an announcement."); return; }
         int id = Convert.ToInt32(grid.CurrentRow.Cells["announcement_id"].Value);
         if (MessageBox.Show("Delete this announcement?", "Confirm", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        Database.Execute("DELETE FROM announcements WHERE announcement_id=@id AND user_id=1", Database.P("@id", id));
+        Database.Execute(
+            "DELETE FROM announcements WHERE announcement_id=@id AND user_id=@uid",
+         Database.P("@id", id),
+         Database.P("@uid", UserSession.UserId));
         title.Clear(); message.Clear(); LoadAnnouncements();
     }
 }

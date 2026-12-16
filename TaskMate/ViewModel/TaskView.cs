@@ -58,11 +58,16 @@ public partial class TaskView : UserControl
                 SELECT t.task_id, t.title AS Task, COALESCE(c.category_name, 'Uncategorized') AS Category,
                        t.priority AS Priority, t.status AS Status, t.due_date AS Due
                 FROM tasks t LEFT JOIN categories c ON c.category_id=t.category_id
-                WHERE t.user_id=1 ORDER BY
+                WHERE t.user_id=@uid ORDER BY
                   CASE t.status WHEN 'Pending' THEN 0 WHEN 'In Progress' THEN 1 ELSE 2 END,
                   t.due_date IS NULL, t.due_date;
-                """);
-            if (grid.Columns["task_id"] != null) grid.Columns["task_id"].Visible = false;
+                """, Database.P("@uid", UserSession.UserId));
+            var idColumn = grid.Columns["task_id"];
+
+            if (idColumn != null)
+            {
+                idColumn.Visible = false;
+            }
             emptyLabel.Visible = grid.Rows.Count == 0;
         }
         catch (Exception ex) { ShowDbError(ex); }
@@ -76,12 +81,13 @@ public partial class TaskView : UserControl
         {
             Database.Execute("""
                 INSERT INTO tasks(user_id,category_id,title,description,priority,status,start_date,due_date)
-                VALUES(1,@category,@title,@description,@priority,@status,@start,@due)
+                VALUES(@uid,@category,@title,@description,@priority,@status,@start,@due)
                 """,
                 Database.P("@category", dialog.CategoryId), Database.P("@title", dialog.TaskTitle),
                 Database.P("@description", dialog.Description), Database.P("@priority", dialog.Priority),
                 Database.P("@status", dialog.Status), Database.P("@start", dialog.StartDate),
-                Database.P("@due", dialog.DueDate));
+                Database.P("@due", dialog.DueDate),
+                Database.P("@uid", UserSession.UserId));
             LoadTasks();
         }
         catch (Exception ex) { ShowDbError(ex); }
@@ -91,7 +97,10 @@ public partial class TaskView : UserControl
     {
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
-        var data = Database.Query("SELECT * FROM tasks WHERE task_id=@id AND user_id=1", Database.P("@id", id));
+        var data = Database.Query(
+                "SELECT * FROM tasks WHERE task_id=@id AND user_id=@uid",
+                Database.P("@id", id),
+                Database.P("@uid", UserSession.UserId));
         if (data.Rows.Count == 0) return;
         var row = data.Rows[0];
         using var dialog = new TaskEditorForm(Convert.ToInt32(row["category_id"] is DBNull ? 0 : row["category_id"]),
@@ -102,11 +111,12 @@ public partial class TaskView : UserControl
         if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
         Database.Execute("""
             UPDATE tasks SET category_id=@category,title=@title,description=@description,priority=@priority,
-            status=@status,start_date=@start,due_date=@due WHERE task_id=@id AND user_id=1
+            status=@status,start_date=@start,due_date=@due WHERE task_id=@id AND user_id=@uid
             """, Database.P("@category", dialog.CategoryId), Database.P("@title", dialog.TaskTitle),
             Database.P("@description", dialog.Description), Database.P("@priority", dialog.Priority),
             Database.P("@status", dialog.Status), Database.P("@start", dialog.StartDate),
-            Database.P("@due", dialog.DueDate), Database.P("@id", id));
+            Database.P("@due", dialog.DueDate), Database.P("@id", id),
+            Database.P("@uid", UserSession.UserId));
         LoadTasks();
     }
 
@@ -115,7 +125,10 @@ public partial class TaskView : UserControl
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
         if (MessageBox.Show("Delete this task?", "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-        Database.Execute("DELETE FROM tasks WHERE task_id=@id AND user_id=1", Database.P("@id", id));
+        Database.Execute(
+            "DELETE FROM tasks WHERE task_id=@id AND user_id=@uid",
+        Database.P("@id", id),
+        Database.P("@uid", UserSession.UserId));
         LoadTasks();
     }
 
@@ -123,7 +136,10 @@ public partial class TaskView : UserControl
     {
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
-        Database.Execute("UPDATE tasks SET status='Completed' WHERE task_id=@id AND user_id=1", Database.P("@id", id));
+        Database.Execute(
+             "UPDATE tasks SET status='Completed' WHERE task_id=@id AND user_id=@uid",
+         Database.P("@id", id),
+         Database.P("@uid", UserSession.UserId));
         LoadTasks();
     }
 
@@ -197,7 +213,9 @@ internal sealed class TaskEditorForm : Form
 
     private void LoadCategories(int selected)
     {
-        var table = Database.Query("SELECT category_id, category_name FROM categories WHERE user_id=1 ORDER BY category_name");
+        var table = Database.Query(
+            "SELECT category_id, category_name FROM categories WHERE user_id=@uid ORDER BY category_name",
+         Database.P("@uid", UserSession.UserId));
         var source = table.Copy();
         var uncategorized = source.NewRow(); uncategorized["category_id"] = 0; uncategorized["category_name"] = "Uncategorized"; source.Rows.InsertAt(uncategorized, 0);
         category.DataSource = source; category.DisplayMember = "category_name"; category.ValueMember = "category_id";
@@ -221,7 +239,19 @@ internal sealed class CategoryManagerForm : Form
         LoadCategories();
     }
     private int? Id => grid.CurrentRow?.Cells["category_id"].Value is null ? null : Convert.ToInt32(grid.CurrentRow.Cells["category_id"].Value);
-    private void LoadCategories() { grid.DataSource = Database.Query("SELECT category_id,category_name AS Category,description AS Description FROM categories WHERE user_id=1 ORDER BY category_name"); grid.Columns["category_id"].Visible = false; }
+    private void LoadCategories()
+    {
+        grid.DataSource = Database.Query(
+            "SELECT category_id,category_name AS Category,description AS Description FROM categories WHERE user_id=@uid ORDER BY category_name",
+            Database.P("@uid", UserSession.UserId));
+
+        var idColumn = grid.Columns["category_id"];
+
+        if (idColumn != null)
+        {
+            idColumn.Visible = false;
+        }
+    }
     private void ChangeCategory(bool edit)
     {
         var id = edit ? Id : null;
@@ -229,16 +259,33 @@ internal sealed class CategoryManagerForm : Form
         string name = "", desc = "";
         if (id.HasValue) { var r = Database.Query("SELECT category_name,description FROM categories WHERE category_id=@id", Database.P("@id", id)).Rows[0]; name = r["category_name"].ToString()!; desc = r["description"] is DBNull ? "" : r["description"].ToString()!; }
         using var f = new CategoryEditorForm(name, desc);
-        if (f.ShowDialog(this) != DialogResult.OK) return;
-        if (id.HasValue) Database.Execute("UPDATE categories SET category_name=@n,description=@d WHERE category_id=@id AND user_id=1", Database.P("@n", f.NameValue), Database.P("@d", f.DescriptionValue), Database.P("@id", id));
-        else Database.Execute("INSERT INTO categories(user_id,category_name,description) VALUES(1,@n,@d)", Database.P("@n", f.NameValue), Database.P("@d", f.DescriptionValue));
+        if (id.HasValue)
+        {
+            Database.Execute(
+                "UPDATE categories SET category_name=@n,description=@d WHERE category_id=@id AND user_id=@uid",
+                Database.P("@n", f.NameValue),
+                Database.P("@d", f.DescriptionValue),
+                Database.P("@id", id),
+                Database.P("@uid", UserSession.UserId));
+        }
+        else
+        {
+            Database.Execute(
+                "INSERT INTO categories(user_id,category_name,description) VALUES(@uid,@n,@d)",
+                Database.P("@uid", UserSession.UserId),
+                Database.P("@n", f.NameValue),
+                Database.P("@d", f.DescriptionValue));
+        }
         LoadCategories();
     }
     private void DeleteCategory()
     {
         if (Id is not int id) { MessageBox.Show("Select a category."); return; }
         if (MessageBox.Show("Delete this category? Tasks in it will become uncategorized.", "Confirm", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        Database.Execute("DELETE FROM categories WHERE category_id=@id AND user_id=1", Database.P("@id", id)); LoadCategories();
+        Database.Execute(
+              "DELETE FROM categories WHERE category_id=@id AND user_id=@uid",
+         Database.P("@id", id),
+         Database.P("@uid", UserSession.UserId));
     }
 }
 

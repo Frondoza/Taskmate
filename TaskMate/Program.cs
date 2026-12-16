@@ -22,6 +22,14 @@ namespace TaskMate
                 return;
             }
 
+            using (LoginForm loginForm = new LoginForm())
+            {
+                if (loginForm.ShowDialog() != DialogResult.OK)
+                {
+                    return;
+                }
+            }
+
             Application.Run(new taskMateApp());
         }
     }
