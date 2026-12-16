@@ -1,6 +1,6 @@
 using MySql.Data.MySqlClient;
 
-namespace TaskMate.Database
+namespace TaskMate.DataAccess
 {
     public class DatabaseConnection
     {

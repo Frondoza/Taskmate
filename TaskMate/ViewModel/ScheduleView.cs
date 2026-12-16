@@ -18,14 +18,12 @@ public partial class ScheduleView : UserControl
 
     private void BuildUi()
     {
-        Controls.Clear(); BackColor = Color.White;
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), RowCount = 3 };
+        Controls.Clear(); BackColor = Theme.Surface;
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24), RowCount = 3 };
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.Controls.Add(UiHelpers.Heading("Schedules"), 0, 0);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(0, 0, 0, 10) };
-        var add = UiHelpers.Button("Add Schedule"); var edit = UiHelpers.Button("Edit"); var delete = UiHelpers.Button("Delete");
-        actions.Controls.AddRange(new Control[] { add, edit, delete });
-        root.Controls.Add(actions, 0, 1);
+        var add = UiHelpers.Button("Add Schedule", true); var edit = UiHelpers.Button("Edit"); var delete = UiHelpers.Button("Delete");
+        root.Controls.Add(UiHelpers.ButtonRow(false, add, edit, delete), 0, 1);
         UiHelpers.StyleGrid(grid); root.Controls.Add(grid, 0, 2); Controls.Add(root);
         add.Click += (_, _) => EditSchedule(null); edit.Click += (_, _) => EditSchedule(SelectedId()); delete.Click += (_, _) => DeleteSchedule();
         grid.CellDoubleClick += (_, _) => EditSchedule(SelectedId());
@@ -83,20 +81,16 @@ internal sealed class ScheduleEditorForm : Form
 
     public ScheduleEditorForm(string t, string d, DateTime s, DateTime e)
     {
-        Text = "Schedule"; Width = 520; Height = 390; StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false;
+        Text = "Schedule"; BackColor = Theme.Surface; ClientSize = new Size(510, 350); StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false;
         title.Text = t; description.Text = d; start.Value = s; end.Value = e;
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(16), ColumnCount = 2, RowCount = 5 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 105)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        AddRow(layout, 0, "Title", title, 36); AddRow(layout, 1, "Description", description, 90); AddRow(layout, 2, "Start", start, 36); AddRow(layout, 3, "End", end, 36);
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        var save = UiHelpers.Button("Save"); var cancel = UiHelpers.Button("Cancel");
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24), ColumnCount = 2, RowCount = 5 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        UiHelpers.AddField(layout, 0, "Title", title); UiHelpers.AddField(layout, 1, "Description", description, 100);
+        UiHelpers.AddField(layout, 2, "Start", start); UiHelpers.AddField(layout, 3, "End", end);
+        var save = UiHelpers.Button("Save", true); var cancel = UiHelpers.Button("Cancel");
         save.Click += (_, _) => { if (string.IsNullOrWhiteSpace(title.Text)) { MessageBox.Show("Enter a title."); return; } if (end.Value <= start.Value) { MessageBox.Show("End must be after start."); return; } DialogResult = DialogResult.OK; Close(); };
         cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
-        buttons.Controls.Add(save); buttons.Controls.Add(cancel); layout.Controls.Add(buttons, 1, 4); Controls.Add(layout);
-    }
-    private static void AddRow(TableLayoutPanel layout, int row, string label, Control c, int height)
-    {
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
-        layout.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left }, 0, row); layout.Controls.Add(c, 1, row);
+        var buttons = UiHelpers.ButtonRow(true, save, cancel); buttons.Margin = new Padding(0, 12, 0, 0);
+        layout.Controls.Add(buttons, 1, 4); Controls.Add(layout);
     }
 }
