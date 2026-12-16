@@ -57,7 +57,7 @@ internal sealed class TaskEditorView : UserControl
 
     private void LoadCategories(int selected)
     {
-        var table = Database.Query("SELECT category_id, category_name FROM categories WHERE user_id=1 ORDER BY category_name");
+        var table = Database.Query("SELECT category_id, category_name FROM categories WHERE user_id=@uid ORDER BY category_name", Database.P("@uid", UserSession.UserId));
         var source = table.Copy();
         var uncategorized = source.NewRow(); uncategorized["category_id"] = 0; uncategorized["category_name"] = "Uncategorized"; source.Rows.InsertAt(uncategorized, 0);
         category.DataSource = source; category.DisplayMember = "category_name"; category.ValueMember = "category_id";

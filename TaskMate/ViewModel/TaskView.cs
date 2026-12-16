@@ -78,10 +78,10 @@ public partial class TaskView : UserControl
                 SELECT t.task_id, t.title AS Task, COALESCE(c.category_name, 'Uncategorized') AS Category,
                        t.priority AS Priority, t.status AS Status, t.due_date AS Due
                 FROM tasks t LEFT JOIN categories c ON c.category_id=t.category_id
-                WHERE t.user_id=1 ORDER BY
+                WHERE t.user_id=@uid ORDER BY
                   CASE t.status WHEN 'Pending' THEN 0 WHEN 'In Progress' THEN 1 ELSE 2 END,
                   t.due_date IS NULL, t.due_date;
-                """);
+                """, Database.P("@uid", UserSession.UserId));
             if (grid.Columns["task_id"] != null) grid.Columns["task_id"].Visible = false;
             if (grid.Columns["Due"] is { } due) due.FillWeight = 150; // Room for the full date and time.
             emptyLabel.Visible = grid.Rows.Count == 0;
@@ -95,12 +95,12 @@ public partial class TaskView : UserControl
         {
             Database.Execute("""
                 INSERT INTO tasks(user_id,category_id,title,description,priority,status,start_date,due_date)
-                VALUES(1,@category,@title,@description,@priority,@status,@start,@due)
+                VALUES(@uid,@category,@title,@description,@priority,@status,@start,@due)
                 """,
                 Database.P("@category", editor.CategoryId), Database.P("@title", editor.TaskTitle),
                 Database.P("@description", editor.Description), Database.P("@priority", editor.Priority),
                 Database.P("@status", editor.Status), Database.P("@start", editor.StartDate),
-                Database.P("@due", editor.DueDate));
+                Database.P("@due", editor.DueDate), Database.P("@uid", UserSession.UserId));
             LoadTasks();
             return true;
         }
@@ -111,7 +111,7 @@ public partial class TaskView : UserControl
     {
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
-        var data = Database.Query("SELECT * FROM tasks WHERE task_id=@id AND user_id=1", Database.P("@id", id));
+        var data = Database.Query("SELECT * FROM tasks WHERE task_id=@id AND user_id=@uid", Database.P("@id", id), Database.P("@uid", UserSession.UserId));
         if (data.Rows.Count == 0) return;
         var row = data.Rows[0];
         using var editor = new TaskEditorView(Convert.ToInt32(row["category_id"] is DBNull ? 0 : row["category_id"]),
@@ -125,11 +125,11 @@ public partial class TaskView : UserControl
         if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
         Database.Execute("""
             UPDATE tasks SET category_id=@category,title=@title,description=@description,priority=@priority,
-            status=@status,start_date=@start,due_date=@due WHERE task_id=@id AND user_id=1
+            status=@status,start_date=@start,due_date=@due WHERE task_id=@id AND user_id=@uid
             """, Database.P("@category", editor.CategoryId), Database.P("@title", editor.TaskTitle),
             Database.P("@description", editor.Description), Database.P("@priority", editor.Priority),
             Database.P("@status", editor.Status), Database.P("@start", editor.StartDate),
-            Database.P("@due", editor.DueDate), Database.P("@id", id));
+            Database.P("@due", editor.DueDate), Database.P("@id", id), Database.P("@uid", UserSession.UserId));
         LoadTasks();
         TasksChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -139,7 +139,7 @@ public partial class TaskView : UserControl
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
         if (MessageBox.Show("Delete this task?", "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-        Database.Execute("DELETE FROM tasks WHERE task_id=@id AND user_id=1", Database.P("@id", id));
+        Database.Execute("DELETE FROM tasks WHERE task_id=@id AND user_id=@uid", Database.P("@id", id), Database.P("@uid", UserSession.UserId));
         LoadTasks();
     }
 
@@ -147,7 +147,7 @@ public partial class TaskView : UserControl
     {
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
-        Database.Execute("UPDATE tasks SET status='Completed' WHERE task_id=@id AND user_id=1", Database.P("@id", id));
+        Database.Execute("UPDATE tasks SET status='Completed' WHERE task_id=@id AND user_id=@uid", Database.P("@id", id), Database.P("@uid", UserSession.UserId));
         LoadTasks();
     }
 

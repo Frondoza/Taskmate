@@ -19,7 +19,7 @@ internal sealed class CategoryManagerView : UserControl
         LoadCategories();
     }
     private int? Id => grid.CurrentRow?.Cells["category_id"].Value is null ? null : Convert.ToInt32(grid.CurrentRow.Cells["category_id"].Value);
-    private void LoadCategories() { grid.DataSource = Database.Query("SELECT category_id,category_name AS Category,description AS Description FROM categories WHERE user_id=1 ORDER BY category_name"); grid.Columns["category_id"].Visible = false; }
+    private void LoadCategories() { grid.DataSource = Database.Query("SELECT category_id,category_name AS Category,description AS Description FROM categories WHERE user_id=@uid ORDER BY category_name", Database.P("@uid", UserSession.UserId)); grid.Columns["category_id"].Visible = false; }
     private void ChangeCategory(bool edit)
     {
         var id = edit ? Id : null;
@@ -28,15 +28,15 @@ internal sealed class CategoryManagerView : UserControl
         if (id.HasValue) { var r = Database.Query("SELECT category_name,description FROM categories WHERE category_id=@id", Database.P("@id", id)).Rows[0]; name = r["category_name"].ToString()!; desc = r["description"] is DBNull ? "" : r["description"].ToString()!; }
         using var f = new CategoryEditorForm(name, desc);
         if (f.ShowDialog(this) != DialogResult.OK) return;
-        if (id.HasValue) Database.Execute("UPDATE categories SET category_name=@n,description=@d WHERE category_id=@id AND user_id=1", Database.P("@n", f.NameValue), Database.P("@d", f.DescriptionValue), Database.P("@id", id));
-        else Database.Execute("INSERT INTO categories(user_id,category_name,description) VALUES(1,@n,@d)", Database.P("@n", f.NameValue), Database.P("@d", f.DescriptionValue));
+        if (id.HasValue) Database.Execute("UPDATE categories SET category_name=@n,description=@d WHERE category_id=@id AND user_id=@uid", Database.P("@n", f.NameValue), Database.P("@d", f.DescriptionValue), Database.P("@id", id), Database.P("@uid", UserSession.UserId));
+        else Database.Execute("INSERT INTO categories(user_id,category_name,description) VALUES(@uid,@n,@d)", Database.P("@n", f.NameValue), Database.P("@d", f.DescriptionValue), Database.P("@uid", UserSession.UserId));
         LoadCategories(); CategoriesChanged?.Invoke(this, EventArgs.Empty);
     }
     private void DeleteCategory()
     {
         if (Id is not int id) { MessageBox.Show("Select a category."); return; }
         if (MessageBox.Show("Delete this category? Tasks in it will become uncategorized.", "Confirm", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        Database.Execute("DELETE FROM categories WHERE category_id=@id AND user_id=1", Database.P("@id", id));
+        Database.Execute("DELETE FROM categories WHERE category_id=@id AND user_id=@uid", Database.P("@id", id), Database.P("@uid", UserSession.UserId));
         LoadCategories(); CategoriesChanged?.Invoke(this, EventArgs.Empty);
     }
 }
