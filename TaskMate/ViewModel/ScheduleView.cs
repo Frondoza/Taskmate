@@ -36,9 +36,14 @@ public partial class ScheduleView : UserControl
     {
         grid.DataSource = Database.Query("""
             SELECT schedule_id,title AS Title,description AS Description,start_time AS Start,end_time AS End
-            FROM schedules WHERE user_id=1 ORDER BY start_time
-            """);
-        grid.Columns["schedule_id"].Visible = false;
+            FROM schedules WHERE user_id=@uid ORDER BY start_time
+            """, Database.P("@uid", UserSession.UserId));
+        var idColumn = grid.Columns["schedule_id"];
+
+        if (idColumn != null)
+        {
+            idColumn.Visible = false;
+        }
     }
 
     private void EditSchedule(int? id)
@@ -46,7 +51,10 @@ public partial class ScheduleView : UserControl
         string title = "", description = ""; DateTime start = DateTime.Now, end = DateTime.Now.AddHours(1);
         if (id.HasValue)
         {
-            var row = Database.Query("SELECT * FROM schedules WHERE schedule_id=@id AND user_id=1", Database.P("@id", id)).Rows;
+            var row = Database.Query(
+                "SELECT * FROM schedules WHERE schedule_id=@id AND user_id=@uid",
+            Database.P("@id", id),
+            Database.P("@uid", UserSession.UserId)).Rows;
             if (row.Count == 0) return;
             title = row[0]["title"].ToString()!; description = row[0]["description"] is DBNull ? "" : row[0]["description"].ToString()!;
             start = Convert.ToDateTime(row[0]["start_time"]); end = Convert.ToDateTime(row[0]["end_time"]);
@@ -54,11 +62,22 @@ public partial class ScheduleView : UserControl
         using var form = new ScheduleEditorForm(title, description, start, end);
         if (form.ShowDialog(FindForm()) != DialogResult.OK) return;
         if (id.HasValue)
-            Database.Execute("UPDATE schedules SET title=@t,description=@d,start_time=@s,end_time=@e WHERE schedule_id=@id AND user_id=1",
-                Database.P("@t", form.TitleValue), Database.P("@d", form.DescriptionValue), Database.P("@s", form.StartValue), Database.P("@e", form.EndValue), Database.P("@id", id));
+            Database.Execute(
+                "UPDATE schedules SET title=@t,description=@d,start_time=@s,end_time=@e WHERE schedule_id=@id AND user_id=@uid",
+            Database.P("@t", form.TitleValue),
+            Database.P("@d", form.DescriptionValue),
+            Database.P("@s", form.StartValue),
+            Database.P("@e", form.EndValue),
+            Database.P("@id", id),
+            Database.P("@uid", UserSession.UserId));
         else
-            Database.Execute("INSERT INTO schedules(user_id,title,description,start_time,end_time) VALUES(1,@t,@d,@s,@e)",
-                Database.P("@t", form.TitleValue), Database.P("@d", form.DescriptionValue), Database.P("@s", form.StartValue), Database.P("@e", form.EndValue));
+            Database.Execute(
+                 "INSERT INTO schedules(user_id,title,description,start_time,end_time) VALUES(@uid,@t,@d,@s,@e)",
+            Database.P("@uid", UserSession.UserId),
+            Database.P("@t", form.TitleValue),
+            Database.P("@d", form.DescriptionValue),
+            Database.P("@s", form.StartValue),
+            Database.P("@e", form.EndValue));
         LoadSchedules();
     }
 
@@ -66,7 +85,10 @@ public partial class ScheduleView : UserControl
     {
         if (SelectedId() is not int id) { MessageBox.Show("Select a schedule."); return; }
         if (MessageBox.Show("Delete this schedule?", "Confirm", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-        Database.Execute("DELETE FROM schedules WHERE schedule_id=@id AND user_id=1", Database.P("@id", id)); LoadSchedules();
+        Database.Execute(
+             "DELETE FROM schedules WHERE schedule_id=@id AND user_id=@uid",
+        Database.P("@id", id),
+        Database.P("@uid", UserSession.UserId));
     }
 }
 

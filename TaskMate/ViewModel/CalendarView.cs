@@ -44,11 +44,14 @@ public partial class Calendar : UserControl
 
         var entries = Database.Query("""
             SELECT DATE(start_time) AS event_day, title AS event_title, 'Schedule' AS event_type
-            FROM schedules WHERE user_id=1 AND start_time >= @from AND start_time < @to
+            FROM schedules WHERE user_id=@uid AND start_time >= @from AND start_time < @to
             UNION ALL
             SELECT DATE(due_date), title, CONCAT('Task - ',status)
-            FROM tasks WHERE user_id=1 AND due_date IS NOT NULL AND due_date >= @from AND due_date < @to
-            """, Database.P("@from", shownMonth), Database.P("@to", shownMonth.AddMonths(1)));
+            FROM tasks WHERE user_id=@uid AND due_date IS NOT NULL AND due_date >= @from AND due_date < @to
+            """,
+            Database.P("@from", shownMonth),
+            Database.P("@to", shownMonth.AddMonths(1)),
+            Database.P("@uid", UserSession.UserId));
         var byDay = entries.AsEnumerable().GroupBy(r => Convert.ToDateTime(r["event_day"]).Day)
             .ToDictionary(g => g.Key, g => g.Select(r => $"{r["event_type"]}: {r["event_title"]}").ToList());
 
