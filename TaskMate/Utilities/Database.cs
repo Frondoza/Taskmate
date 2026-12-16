@@ -1,15 +1,25 @@
 using MySqlConnector;
 using System.Data;
+using System.Configuration;
 
 namespace TaskMate.Utilities;
 
 internal static class Database
 {
-    private const string Server = "localhost";
-    private const uint Port = 3306;
-    private const string DatabaseName = "taskmate_db";
-    private const string User = "root";
-    private const string Password = "Fr0ndFr0nd@1010";
+    private static string Server =>
+    ConfigurationManager.AppSettings["DbServer"] ?? "localhost";
+
+    private static uint Port =>
+        uint.Parse(ConfigurationManager.AppSettings["DbPort"] ?? "3306");
+
+    private static string DatabaseName =>
+        ConfigurationManager.AppSettings["DbName"] ?? "taskmate_db";
+
+    private static string User =>
+        ConfigurationManager.AppSettings["DbUser"] ?? "root";
+
+    private static string Password =>
+        ConfigurationManager.AppSettings["DbPassword"] ?? "";
 
     private static string ServerConnectionString =>
         $"Server={Server};Port={Port};User ID={User};Password={Password};";
@@ -41,7 +51,8 @@ internal static class Database
             CREATE TABLE IF NOT EXISTS users (
                 user_id INT PRIMARY KEY AUTO_INCREMENT,
                 name VARCHAR(100) NOT NULL,
-                email VARCHAR(150) NULL
+                email VARCHAR(150) NULL,
+                password_hash VARCHAR(255) NULL
             )
             """,
             """
@@ -124,6 +135,7 @@ internal static class Database
         EnsureColumn(connection, "tasks", "start_date", "DATETIME NULL");
         EnsureColumn(connection, "tasks", "created_at", "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP");
         EnsureColumn(connection, "tasks", "announced_for", "DATE NULL");
+        EnsureColumn(connection, "users", "password_hash", "VARCHAR(255) NULL");
 
         using var seed = new MySqlCommand(
             "INSERT INTO users (user_id, name, email) VALUES (1, 'TaskMate User', NULL) ON DUPLICATE KEY UPDATE name = VALUES(name);", connection);
