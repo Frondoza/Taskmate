@@ -22,15 +22,19 @@ namespace TaskMate
                 return;
             }
 
-            using (LoginForm loginForm = new LoginForm())
+            // Logging out clears the session and returns to the login window; closing the app ends the loop.
+            do
             {
-                if (loginForm.ShowDialog() != DialogResult.OK)
+                using (LoginForm loginForm = new LoginForm())
                 {
-                    return;
+                    if (loginForm.ShowDialog() != DialogResult.OK)
+                    {
+                        return;
+                    }
                 }
-            }
 
-            Application.Run(new taskMateApp());
+                Application.Run(new taskMateApp());
+            } while (UserSession.UserId is null);
         }
     }
 }

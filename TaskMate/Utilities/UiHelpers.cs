@@ -1,4 +1,5 @@
 using System.Data;
+using System.Drawing.Drawing2D;
 
 namespace TaskMate.Utilities;
 
@@ -92,6 +93,22 @@ internal static class UiHelpers
             Margin = multiline ? new Padding(0, 8, 0, 0) : Padding.Empty
         }, 0, row);
         layout.Controls.Add(input, 1, row);
+    }
+
+    /// <summary>A white person on an orange circle.</summary>
+    public static Bitmap UserIcon(int size)
+    {
+        var icon = new Bitmap(size, size);
+        using var g = Graphics.FromImage(icon);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var circle = new GraphicsPath();
+        circle.AddEllipse(0, 0, size - 1, size - 1);
+        using var background = new SolidBrush(Theme.Accent);
+        g.FillPath(background, circle);
+        g.SetClip(circle);
+        g.FillEllipse(Brushes.White, size * 0.34f, size * 0.20f, size * 0.32f, size * 0.32f);
+        g.FillEllipse(Brushes.White, size * 0.20f, size * 0.58f, size * 0.60f, size * 0.60f);
+        return icon;
     }
 
     public static Label Heading(string text) =>

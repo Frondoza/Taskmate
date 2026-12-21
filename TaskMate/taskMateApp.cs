@@ -23,6 +23,7 @@ public partial class taskMateApp : Form
         label2.ForeColor = Theme.Text;
         UiHelpers.StyleButton(AddTaskBtn, primary: true);
         AddNavigationButtons();
+        AddUserMenu();
         ShowTasks();
         announcementTimer.Tick += (_, _) => AnnounceDueTasks();
         Shown += (_, _) => { AnnounceDueTasks(); announcementTimer.Start(); };
@@ -37,6 +38,19 @@ public partial class taskMateApp : Form
         panel1.Controls.Add(schedulesButton);
         tasksButton.Click += (_, _) => ShowTasks();
         schedulesButton.Click += (_, _) => ShowSchedules();
+    }
+
+    private void AddUserMenu()
+    {
+        var userMenu = new UserMenuButton(UserSession.UserName ?? "") { Location = new Point(16, 11) };
+        userMenu.AccountClicked += (_, _) =>
+        {
+            using var account = new AccountForm();
+            account.ShowDialog(this);
+            userMenu.SetName(UserSession.UserName ?? ""); // The name may have been changed.
+        };
+        userMenu.LogOutClicked += (_, _) => { UserSession.Logout(); Close(); }; // Program shows the login window again.
+        ViewPanel.Controls.Add(userMenu);
     }
 
     private void Display(Control view, Button navButton, bool showAddTaskButton = false)
