@@ -1,5 +1,4 @@
 
-using MySqlConnector;
 using TaskMate.Utilities;
 using TaskMate.Repositories;
 
@@ -14,7 +13,6 @@ public partial class TaskView : UserControl
     private readonly Button doneButton = UiHelpers.Button("Mark Complete");
     private readonly TaskRepository taskRepository = new();
 
-    /// <summary>Raised after tasks are added or edited.</summary>
     public event EventHandler? TasksChanged;
 
     public TaskView()
@@ -28,29 +26,42 @@ public partial class TaskView : UserControl
     {
         Controls.Clear();
         BackColor = Theme.Surface;
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24), RowCount = 3, ColumnCount = 1 };
+
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(24),
+            RowCount = 3,
+            ColumnCount = 1
+        };
+
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
         var heading = UiHelpers.Heading("My Tasks");
         root.Controls.Add(heading, 0, 0);
         root.Controls.Add(UiHelpers.ButtonRow(false, editButton, deleteButton, doneButton), 0, 1);
+
         UiHelpers.StyleGrid(grid);
         root.Controls.Add(grid, 0, 2);
         Controls.Add(root);
+
         editButton.Click += (_, _) => EditTask();
         deleteButton.Click += (_, _) => DeleteTask();
         doneButton.Click += (_, _) => MarkComplete();
         grid.CellDoubleClick += (_, _) => EditTask();
     }
 
-    /// <summary>Opens the pop-up window for adding tasks and managing categories.</summary>
     public void ShowActions()
     {
         using var actions = new TaskActionsView();
         using var dialog = CreateDialog("Task Options", actions, new Size(580, 540));
+
         actions.Categories.CategoriesChanged += (_, _) => LoadTasks();
+
         actions.Editor.Cancelled += (_, _) => dialog.Close();
+
         actions.Editor.Saved += (_, _) =>
         {
             if (AddTask(actions.Editor))
@@ -76,6 +87,7 @@ public partial class TaskView : UserControl
 
         content.Dock = DockStyle.Fill;
         dialog.Controls.Add(content);
+
         return dialog;
     }
 
@@ -113,18 +125,15 @@ public partial class TaskView : UserControl
     {
         try
         {
-            Database.Execute("""
-                INSERT INTO tasks(user_id,category_id,title,description,priority,status,start_date,due_date)
-                VALUES(@uid,@category,@title,@description,@priority,@status,@start,@due)
-                """,
-                Database.P("@category", editor.CategoryId),
-                Database.P("@title", editor.TaskTitle),
-                Database.P("@description", editor.Description),
-                Database.P("@priority", editor.Priority),
-                Database.P("@status", editor.Status),
-                Database.P("@start", editor.StartDate),
-                Database.P("@due", editor.DueDate),
-                Database.P("@uid", UserSession.UserId));
+            taskRepository.AddTask(
+                UserSession.UserId ?? 0,
+                editor.CategoryId,
+                editor.TaskTitle,
+                editor.Description,
+                editor.Priority,
+                editor.Status,
+                editor.StartDate,
+                editor.DueDate);
 
             LoadTasks();
             return true;
@@ -139,79 +148,110 @@ public partial class TaskView : UserControl
     private void EditTask()
     {
         var id = SelectedId();
-        if (id is null) { MessageBox.Show("Select a task first."); return; }
 
-        var data = Database.Query(
-            "SELECT * FROM tasks WHERE task_id=@id AND user_id=@uid",
-            Database.P("@id", id),
-            Database.P("@uid", UserSession.UserId));
+        if (id is null)
+        {
+            MessageBox.Show("Select a task first.");
+            return;
+        }
 
-        if (data.Rows.Count == 0) return;
+        try
+        {
+            var data = taskRepository.GetTask(id.Value, UserSession.UserId ?? 0);
 
-        var row = data.Rows[0];
+            if (data.Rows.Count == 0)
+                return;
 
-        using var editor = new TaskEditorView(
-            Convert.ToInt32(row["category_id"] is DBNull ? 0 : row["category_id"]),
-            row["title"].ToString()!,
-            row["description"] is DBNull ? "" : row["description"].ToString()!,
-            row["priority"].ToString()!,
-            row["status"].ToString()!,
-            row["start_date"] is DBNull ? null : Convert.ToDateTime(row["start_date"]),
-            row["due_date"] is DBNull ? null : Convert.ToDateTime(row["due_date"]));
+            var row = data.Rows[0];
 
-        using var dialog = CreateDialog("Edit Task", editor, new Size(510, 460));
+            using var editor = new TaskEditorView(
+                Convert.ToInt32(row["category_id"] is DBNull ? 0 : row["category_id"]),
+                row["title"].ToString()!,
+                row["description"] is DBNull ? "" : row["description"].ToString()!,
+                row["priority"].ToString()!,
+                row["status"].ToString()!,
+                row["start_date"] is DBNull ? null : Convert.ToDateTime(row["start_date"]),
+                row["due_date"] is DBNull ? null : Convert.ToDateTime(row["due_date"]));
 
-        editor.Saved += (_, _) => dialog.DialogResult = DialogResult.OK;
-        editor.Cancelled += (_, _) => dialog.Close();
+            using var dialog = CreateDialog("Edit Task", editor, new Size(510, 460));
 
-        if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+            editor.Saved += (_, _) => dialog.DialogResult = DialogResult.OK;
+            editor.Cancelled += (_, _) => dialog.Close();
 
-        Database.Execute("""
-            UPDATE tasks SET category_id=@category,title=@title,description=@description,priority=@priority,
-            status=@status,start_date=@start,due_date=@due WHERE task_id=@id AND user_id=@uid
-            """,
-            Database.P("@category", editor.CategoryId),
-            Database.P("@title", editor.TaskTitle),
-            Database.P("@description", editor.Description),
-            Database.P("@priority", editor.Priority),
-            Database.P("@status", editor.Status),
-            Database.P("@start", editor.StartDate),
-            Database.P("@due", editor.DueDate),
-            Database.P("@id", id),
-            Database.P("@uid", UserSession.UserId));
+            if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
+                return;
 
-        LoadTasks();
-        TasksChanged?.Invoke(this, EventArgs.Empty);
+            taskRepository.UpdateTask(
+                id.Value,
+                UserSession.UserId ?? 0,
+                editor.CategoryId,
+                editor.TaskTitle,
+                editor.Description,
+                editor.Priority,
+                editor.Status,
+                editor.StartDate,
+                editor.DueDate);
+
+            LoadTasks();
+            TasksChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            ShowDbError(ex);
+        }
     }
 
     private void DeleteTask()
     {
         var id = SelectedId();
-        if (id is null) { MessageBox.Show("Select a task first."); return; }
 
-        if (MessageBox.Show("Delete this task?", "Confirm",
-            MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        if (id is null)
+        {
+            MessageBox.Show("Select a task first.");
+            return;
+        }
+
+        if (MessageBox.Show(
+            "Delete this task?",
+            "Confirm",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question) != DialogResult.Yes)
             return;
 
-        Database.Execute(
-            "DELETE FROM tasks WHERE task_id=@id AND user_id=@uid",
-            Database.P("@id", id),
-            Database.P("@uid", UserSession.UserId));
+        try
+        {
+            taskRepository.DeleteTask(id.Value, UserSession.UserId ?? 0);
 
-        LoadTasks();
+            LoadTasks();
+            TasksChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            ShowDbError(ex);
+        }
     }
 
     private void MarkComplete()
     {
         var id = SelectedId();
-        if (id is null) { MessageBox.Show("Select a task first."); return; }
 
-        Database.Execute(
-            "UPDATE tasks SET status='Completed' WHERE task_id=@id AND user_id=@uid",
-            Database.P("@id", id),
-            Database.P("@uid", UserSession.UserId));
+        if (id is null)
+        {
+            MessageBox.Show("Select a task first.");
+            return;
+        }
 
-        LoadTasks();
+        try
+        {
+            taskRepository.CompleteTask(id.Value, UserSession.UserId ?? 0);
+
+            LoadTasks();
+            TasksChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            ShowDbError(ex);
+        }
     }
 
     private void label2_Click(object? sender, EventArgs e) { }
@@ -224,6 +264,9 @@ public partial class TaskView : UserControl
     }
 
     private static void ShowDbError(Exception ex) =>
-        MessageBox.Show("Could not complete the database operation.\n\n" + ex.Message,
-            "TaskMate", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show(
+            "Could not complete the database operation.\n\n" + ex.Message,
+            "TaskMate",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
 }
