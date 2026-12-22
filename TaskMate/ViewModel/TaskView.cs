@@ -1,5 +1,6 @@
 using MySqlConnector;
 using TaskMate.Utilities;
+using TaskMate.Repositories;
 
 namespace TaskMate.ViewModel;
 
@@ -12,6 +13,7 @@ public partial class TaskView : UserControl
     private readonly Button deleteButton = UiHelpers.Button("Delete");
     private readonly Button doneButton = UiHelpers.Button("Mark Complete");
     private readonly Button categoriesButton = UiHelpers.Button("Manage Categories");
+    private readonly TaskRepository taskRepository = new();
 
     public TaskView()
     {
@@ -50,28 +52,28 @@ public partial class TaskView : UserControl
         return Convert.ToInt32(grid.CurrentRow.Cells["task_id"].Value);
     }
 
+
     private void LoadTasks()
     {
         try
         {
-            grid.DataSource = Database.Query("""
-                SELECT t.task_id, t.title AS Task, COALESCE(c.category_name, 'Uncategorized') AS Category,
-                       t.priority AS Priority, t.status AS Status, t.due_date AS Due
-                FROM tasks t LEFT JOIN categories c ON c.category_id=t.category_id
-                WHERE t.user_id=@uid ORDER BY
-                  CASE t.status WHEN 'Pending' THEN 0 WHEN 'In Progress' THEN 1 ELSE 2 END,
-                  t.due_date IS NULL, t.due_date;
-                """, Database.P("@uid", UserSession.UserId));
+            grid.DataSource = taskRepository.GetTasks(UserSession.UserId ?? 0);
+
             var idColumn = grid.Columns["task_id"];
 
             if (idColumn != null)
             {
                 idColumn.Visible = false;
             }
+
             emptyLabel.Visible = grid.Rows.Count == 0;
         }
-        catch (Exception ex) { ShowDbError(ex); }
+        catch (Exception ex)
+        {
+            ShowDbError(ex);
+        }
     }
+
 
     private void AddTask()
     {
