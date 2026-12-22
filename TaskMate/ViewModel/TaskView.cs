@@ -1,5 +1,7 @@
+
 using MySqlConnector;
 using TaskMate.Utilities;
+using TaskMate.Repositories;
 
 namespace TaskMate.ViewModel;
 
@@ -10,6 +12,7 @@ public partial class TaskView : UserControl
     private readonly Button editButton = UiHelpers.Button("Edit");
     private readonly Button deleteButton = UiHelpers.Button("Delete");
     private readonly Button doneButton = UiHelpers.Button("Mark Complete");
+    private readonly TaskRepository taskRepository = new();
 
     /// <summary>Raised after tasks are added or edited.</summary>
     public event EventHandler? TasksChanged;
@@ -48,17 +51,29 @@ public partial class TaskView : UserControl
         using var dialog = CreateDialog("Task Options", actions, new Size(580, 540));
         actions.Categories.CategoriesChanged += (_, _) => LoadTasks();
         actions.Editor.Cancelled += (_, _) => dialog.Close();
-        actions.Editor.Saved += (_, _) => { if (AddTask(actions.Editor)) dialog.DialogResult = DialogResult.OK; };
-        if (dialog.ShowDialog(FindForm()) == DialogResult.OK) TasksChanged?.Invoke(this, EventArgs.Empty);
+        actions.Editor.Saved += (_, _) =>
+        {
+            if (AddTask(actions.Editor))
+                dialog.DialogResult = DialogResult.OK;
+        };
+
+        if (dialog.ShowDialog(FindForm()) == DialogResult.OK)
+            TasksChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static Form CreateDialog(string text, Control content, Size size)
     {
         var dialog = new Form
         {
-            Text = text, ClientSize = size, StartPosition = FormStartPosition.CenterParent, ShowInTaskbar = false,
-            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false
+            Text = text,
+            ClientSize = size,
+            StartPosition = FormStartPosition.CenterParent,
+            ShowInTaskbar = false,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false
         };
+
         content.Dock = DockStyle.Fill;
         dialog.Controls.Add(content);
         return dialog;
@@ -66,7 +81,9 @@ public partial class TaskView : UserControl
 
     private int? SelectedId()
     {
-        if (grid.CurrentRow?.Cells["task_id"].Value is null) return null;
+        if (grid.CurrentRow?.Cells["task_id"].Value is null)
+            return null;
+
         return Convert.ToInt32(grid.CurrentRow.Cells["task_id"].Value);
     }
 
@@ -74,19 +91,22 @@ public partial class TaskView : UserControl
     {
         try
         {
-            grid.DataSource = Database.Query("""
-                SELECT t.task_id, t.title AS Task, COALESCE(c.category_name, 'Uncategorized') AS Category,
-                       t.priority AS Priority, t.status AS Status, t.due_date AS Due
-                FROM tasks t LEFT JOIN categories c ON c.category_id=t.category_id
-                WHERE t.user_id=@uid ORDER BY
-                  CASE t.status WHEN 'Pending' THEN 0 WHEN 'In Progress' THEN 1 ELSE 2 END,
-                  t.due_date IS NULL, t.due_date;
-                """, Database.P("@uid", UserSession.UserId));
-            if (grid.Columns["task_id"] != null) grid.Columns["task_id"].Visible = false;
-            if (grid.Columns["Due"] is { } due) due.FillWeight = 150; // Room for the full date and time.
+            grid.DataSource = taskRepository.GetTasks(UserSession.UserId ?? 0);
+
+            var idColumn = grid.Columns["task_id"];
+
+            if (idColumn != null)
+                idColumn.Visible = false;
+
+            if (grid.Columns["Due"] is { } due)
+                due.FillWeight = 150;
+
             emptyLabel.Visible = grid.Rows.Count == 0;
         }
-        catch (Exception ex) { ShowDbError(ex); }
+        catch (Exception ex)
+        {
+            ShowDbError(ex);
+        }
     }
 
     private bool AddTask(TaskEditorView editor)
@@ -97,39 +117,69 @@ public partial class TaskView : UserControl
                 INSERT INTO tasks(user_id,category_id,title,description,priority,status,start_date,due_date)
                 VALUES(@uid,@category,@title,@description,@priority,@status,@start,@due)
                 """,
-                Database.P("@category", editor.CategoryId), Database.P("@title", editor.TaskTitle),
-                Database.P("@description", editor.Description), Database.P("@priority", editor.Priority),
-                Database.P("@status", editor.Status), Database.P("@start", editor.StartDate),
-                Database.P("@due", editor.DueDate), Database.P("@uid", UserSession.UserId));
+                Database.P("@category", editor.CategoryId),
+                Database.P("@title", editor.TaskTitle),
+                Database.P("@description", editor.Description),
+                Database.P("@priority", editor.Priority),
+                Database.P("@status", editor.Status),
+                Database.P("@start", editor.StartDate),
+                Database.P("@due", editor.DueDate),
+                Database.P("@uid", UserSession.UserId));
+
             LoadTasks();
             return true;
         }
-        catch (Exception ex) { ShowDbError(ex); return false; }
+        catch (Exception ex)
+        {
+            ShowDbError(ex);
+            return false;
+        }
     }
 
     private void EditTask()
     {
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
-        var data = Database.Query("SELECT * FROM tasks WHERE task_id=@id AND user_id=@uid", Database.P("@id", id), Database.P("@uid", UserSession.UserId));
+
+        var data = Database.Query(
+            "SELECT * FROM tasks WHERE task_id=@id AND user_id=@uid",
+            Database.P("@id", id),
+            Database.P("@uid", UserSession.UserId));
+
         if (data.Rows.Count == 0) return;
+
         var row = data.Rows[0];
-        using var editor = new TaskEditorView(Convert.ToInt32(row["category_id"] is DBNull ? 0 : row["category_id"]),
-            row["title"].ToString()!, row["description"] is DBNull ? "" : row["description"].ToString()!,
-            row["priority"].ToString()!, row["status"].ToString()!,
+
+        using var editor = new TaskEditorView(
+            Convert.ToInt32(row["category_id"] is DBNull ? 0 : row["category_id"]),
+            row["title"].ToString()!,
+            row["description"] is DBNull ? "" : row["description"].ToString()!,
+            row["priority"].ToString()!,
+            row["status"].ToString()!,
             row["start_date"] is DBNull ? null : Convert.ToDateTime(row["start_date"]),
             row["due_date"] is DBNull ? null : Convert.ToDateTime(row["due_date"]));
+
         using var dialog = CreateDialog("Edit Task", editor, new Size(510, 460));
+
         editor.Saved += (_, _) => dialog.DialogResult = DialogResult.OK;
         editor.Cancelled += (_, _) => dialog.Close();
+
         if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+
         Database.Execute("""
             UPDATE tasks SET category_id=@category,title=@title,description=@description,priority=@priority,
             status=@status,start_date=@start,due_date=@due WHERE task_id=@id AND user_id=@uid
-            """, Database.P("@category", editor.CategoryId), Database.P("@title", editor.TaskTitle),
-            Database.P("@description", editor.Description), Database.P("@priority", editor.Priority),
-            Database.P("@status", editor.Status), Database.P("@start", editor.StartDate),
-            Database.P("@due", editor.DueDate), Database.P("@id", id), Database.P("@uid", UserSession.UserId));
+            """,
+            Database.P("@category", editor.CategoryId),
+            Database.P("@title", editor.TaskTitle),
+            Database.P("@description", editor.Description),
+            Database.P("@priority", editor.Priority),
+            Database.P("@status", editor.Status),
+            Database.P("@start", editor.StartDate),
+            Database.P("@due", editor.DueDate),
+            Database.P("@id", id),
+            Database.P("@uid", UserSession.UserId));
+
         LoadTasks();
         TasksChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -138,8 +188,16 @@ public partial class TaskView : UserControl
     {
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
-        if (MessageBox.Show("Delete this task?", "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-        Database.Execute("DELETE FROM tasks WHERE task_id=@id AND user_id=@uid", Database.P("@id", id), Database.P("@uid", UserSession.UserId));
+
+        if (MessageBox.Show("Delete this task?", "Confirm",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+
+        Database.Execute(
+            "DELETE FROM tasks WHERE task_id=@id AND user_id=@uid",
+            Database.P("@id", id),
+            Database.P("@uid", UserSession.UserId));
+
         LoadTasks();
     }
 
@@ -147,11 +205,17 @@ public partial class TaskView : UserControl
     {
         var id = SelectedId();
         if (id is null) { MessageBox.Show("Select a task first."); return; }
-        Database.Execute("UPDATE tasks SET status='Completed' WHERE task_id=@id AND user_id=@uid", Database.P("@id", id), Database.P("@uid", UserSession.UserId));
+
+        Database.Execute(
+            "UPDATE tasks SET status='Completed' WHERE task_id=@id AND user_id=@uid",
+            Database.P("@id", id),
+            Database.P("@uid", UserSession.UserId));
+
         LoadTasks();
     }
 
     private void label2_Click(object? sender, EventArgs e) { }
+
     private void AddScheduleBtn_Click(object? sender, EventArgs e)
     {
         var schedule = new ScheduleView { Dock = DockStyle.Fill };
@@ -160,5 +224,6 @@ public partial class TaskView : UserControl
     }
 
     private static void ShowDbError(Exception ex) =>
-        MessageBox.Show("Could not complete the database operation.\n\n" + ex.Message, "TaskMate", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        MessageBox.Show("Could not complete the database operation.\n\n" + ex.Message,
+            "TaskMate", MessageBoxButtons.OK, MessageBoxIcon.Error);
 }
