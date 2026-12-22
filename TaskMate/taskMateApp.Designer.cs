@@ -35,7 +35,7 @@
             label2 = new Label();
             panel2 = new Panel();
             ViewPanel = new Panel();
-            AddScheduleBtn = new Button();
+            AddTaskBtn = new Button();
             TaskPnl = new Panel();
             label3 = new Label();
             panel1.SuspendLayout();
@@ -46,9 +46,9 @@
             // 
             // Announcement
             // 
-            Announcement.Location = new Point(0, 103);
+            Announcement.Location = new Point(12, 108);
             Announcement.Name = "Announcement";
-            Announcement.Size = new Size(143, 48);
+            Announcement.Size = new Size(136, 36);
             Announcement.TabIndex = 0;
             Announcement.Text = "Announcement";
             Announcement.UseVisualStyleBackColor = true;
@@ -56,9 +56,9 @@
             // 
             // Calendar
             // 
-            Calendar.Location = new Point(0, 55);
+            Calendar.Location = new Point(12, 64);
             Calendar.Name = "Calendar";
-            Calendar.Size = new Size(143, 48);
+            Calendar.Size = new Size(136, 36);
             Calendar.TabIndex = 1;
             Calendar.Text = "Calendar";
             Calendar.UseVisualStyleBackColor = true;
@@ -71,9 +71,9 @@
             panel1.Controls.Add(panel2);
             panel1.Controls.Add(Announcement);
             panel1.Controls.Add(Calendar);
-            panel1.Location = new Point(0, 1);
+            panel1.Location = new Point(0, 0);
             panel1.Name = "panel1";
-            panel1.Size = new Size(143, 559);
+            panel1.Size = new Size(160, 559);
             panel1.TabIndex = 4;
             // 
             // panel3
@@ -82,23 +82,23 @@
             panel3.Dock = DockStyle.Top;
             panel3.Location = new Point(0, 0);
             panel3.Name = "panel3";
-            panel3.Size = new Size(143, 49);
+            panel3.Size = new Size(160, 64);
             panel3.TabIndex = 8;
             // 
             // label2
             // 
-            label2.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            label2.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             label2.AutoSize = true;
-            label2.Font = new Font("Segoe UI", 15F);
-            label2.Location = new Point(26, 8);
+            label2.Font = new Font("Segoe UI", 15F, FontStyle.Bold);
+            label2.Location = new Point(14, 17);
             label2.Name = "label2";
             label2.Size = new Size(89, 28);
             label2.TabIndex = 6;
-            label2.Text = "My Tasks";
+            label2.Text = "TaskMate";
             // 
             // panel2
             // 
-            panel2.Location = new Point(149, 0);
+            panel2.Location = new Point(160, 0);
             panel2.Name = "panel2";
             panel2.Size = new Size(721, 504);
             panel2.TabIndex = 5;
@@ -106,31 +106,31 @@
             // ViewPanel
             // 
             ViewPanel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            ViewPanel.Controls.Add(AddScheduleBtn);
-            ViewPanel.Location = new Point(149, 1);
+            ViewPanel.Controls.Add(AddTaskBtn);
+            ViewPanel.Location = new Point(160, 0);
             ViewPanel.Name = "ViewPanel";
-            ViewPanel.Size = new Size(755, 49);
+            ViewPanel.Size = new Size(743, 64);
             ViewPanel.TabIndex = 5;
             // 
-            // AddScheduleBtn
+            // AddTaskBtn
             // 
-            AddScheduleBtn.Dock = DockStyle.Right;
-            AddScheduleBtn.Font = new Font("Segoe UI", 11F);
-            AddScheduleBtn.Location = new Point(617, 0);
-            AddScheduleBtn.Name = "AddScheduleBtn";
-            AddScheduleBtn.Size = new Size(138, 49);
-            AddScheduleBtn.TabIndex = 7;
-            AddScheduleBtn.Text = "Add Schedule";
-            AddScheduleBtn.UseVisualStyleBackColor = true;
-            AddScheduleBtn.Click += AddScheduleBtn_Click;
+            AddTaskBtn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            AddTaskBtn.Font = new Font("Segoe UI", 9.5F);
+            AddTaskBtn.Location = new Point(599, 14);
+            AddTaskBtn.Name = "AddTaskBtn";
+            AddTaskBtn.Size = new Size(120, 36);
+            AddTaskBtn.TabIndex = 7;
+            AddTaskBtn.Text = "Add Task";
+            AddTaskBtn.UseVisualStyleBackColor = true;
+            AddTaskBtn.Click += AddTaskBtn_Click;
             // 
             // TaskPnl
             // 
             TaskPnl.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             TaskPnl.Controls.Add(label3);
-            TaskPnl.Location = new Point(149, 56);
+            TaskPnl.Location = new Point(160, 64);
             TaskPnl.Name = "TaskPnl";
-            TaskPnl.Size = new Size(755, 504);
+            TaskPnl.Size = new Size(743, 495);
             TaskPnl.TabIndex = 6;
             // 
             // label3
@@ -169,7 +169,7 @@
         private Panel panel1;
         private Panel panel2;
         private Panel ViewPanel;
-        private Button AddScheduleBtn;
+        private Button AddTaskBtn;
         private Label label2;
         private Panel panel3;
         private Panel TaskPnl;

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Drawing.Drawing2D;
 
 namespace TaskMate.Utilities;
 
@@ -14,23 +15,104 @@ internal static class UiHelpers
         grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         grid.MultiSelect = false;
         grid.RowHeadersVisible = false;
-        grid.BackgroundColor = Color.White;
-        grid.BorderStyle = BorderStyle.FixedSingle;
+        grid.AllowUserToResizeRows = false;
+        grid.Margin = Padding.Empty;
+        grid.BackgroundColor = Theme.Surface;
+        grid.BorderStyle = BorderStyle.None;
+        grid.GridColor = Theme.Line;
+        grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         grid.EnableHeadersVisualStyles = false;
-        grid.ColumnHeadersDefaultCellStyle.BackColor = Color.Gainsboro;
-        grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.Black;
-        grid.DefaultCellStyle.SelectionBackColor = Color.LightGray;
-        grid.DefaultCellStyle.SelectionForeColor = Color.Black;
-        grid.Font = new Font("Segoe UI", 9);
+        grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
+        grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        grid.ColumnHeadersHeight = 38;
+        grid.RowTemplate.Height = 36;
+        grid.Font = new Font("Segoe UI", 9.5f);
+        var header = grid.ColumnHeadersDefaultCellStyle;
+        header.BackColor = header.SelectionBackColor = Theme.Cream;
+        header.ForeColor = header.SelectionForeColor = Theme.Text;
+        header.Font = new Font("Segoe UI Semibold", 9.5f);
+        header.Padding = new Padding(6, 0, 6, 0);
+        var cell = grid.DefaultCellStyle;
+        cell.ForeColor = cell.SelectionForeColor = Theme.Text;
+        cell.SelectionBackColor = Theme.AccentLight;
+        cell.Padding = new Padding(6, 0, 6, 0);
+        cell.Format = "dd MMM yyyy, h:mm tt"; // Only affects date columns.
     }
 
-    public static Button Button(string text)
+    /// <summary>Primary buttons are orange; the others are white with an orange outline.</summary>
+    public static Button Button(string text, bool primary = false)
     {
-        return new Button { Text = text, AutoSize = true, Padding = new Padding(8, 4, 8, 4), BackColor = SystemColors.Control, ForeColor = Color.Black, FlatStyle = FlatStyle.Standard };
+        var button = new Button
+        {
+            Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(88, 34),
+            Padding = new Padding(10, 0, 10, 0), Font = new Font("Segoe UI", 9.5f)
+        };
+        StyleButton(button, primary);
+        return button;
+    }
+
+    public static void StyleButton(Button button, bool primary)
+    {
+        button.FlatStyle = FlatStyle.Flat;
+        button.Cursor = Cursors.Hand;
+        button.ForeColor = Theme.Text;
+        button.BackColor = primary ? Theme.Accent : Theme.Surface;
+        button.FlatAppearance.BorderSize = 1;
+        button.FlatAppearance.BorderColor = Theme.Accent;
+        button.FlatAppearance.MouseOverBackColor = primary ? Theme.AccentHover : Theme.Cream;
+        button.FlatAppearance.MouseDownBackColor = primary ? Theme.AccentHover : Theme.AccentLight;
+    }
+
+    /// <summary>A row of evenly spaced buttons. When aligned right, the first one is rightmost.</summary>
+    public static FlowLayoutPanel ButtonRow(bool alignRight, params Control[] controls)
+    {
+        var row = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, Margin = new Padding(0, 0, 0, 14),
+            FlowDirection = alignRight ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        foreach (var control in controls)
+            control.Margin = alignRight ? new Padding(10, 0, 0, 0) : new Padding(0, 0, 10, 0);
+        row.Controls.AddRange(controls);
+        return row;
+    }
+
+    /// <summary>A label and its input on one line of a two-column form.</summary>
+    public static void AddField(TableLayoutPanel layout, int row, string label, Control input, int height = 42)
+    {
+        bool multiline = input is TextBox { Multiline: true };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+        input.Dock = multiline ? DockStyle.Fill : DockStyle.None;
+        if (!multiline) input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        input.Margin = multiline ? new Padding(0, 6, 0, 8) : Padding.Empty;
+        input.Font = new Font("Segoe UI", 9.5f);
+        layout.Controls.Add(new Label
+        {
+            Text = label, AutoSize = true, ForeColor = Theme.Text, Font = new Font("Segoe UI", 9.5f),
+            Anchor = multiline ? AnchorStyles.Left | AnchorStyles.Top : AnchorStyles.Left,
+            Margin = multiline ? new Padding(0, 8, 0, 0) : Padding.Empty
+        }, 0, row);
+        layout.Controls.Add(input, 1, row);
+    }
+
+    /// <summary>A white person on an orange circle.</summary>
+    public static Bitmap UserIcon(int size)
+    {
+        var icon = new Bitmap(size, size);
+        using var g = Graphics.FromImage(icon);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var circle = new GraphicsPath();
+        circle.AddEllipse(0, 0, size - 1, size - 1);
+        using var background = new SolidBrush(Theme.Accent);
+        g.FillPath(background, circle);
+        g.SetClip(circle);
+        g.FillEllipse(Brushes.White, size * 0.34f, size * 0.20f, size * 0.32f, size * 0.32f);
+        g.FillEllipse(Brushes.White, size * 0.20f, size * 0.58f, size * 0.60f, size * 0.60f);
+        return icon;
     }
 
     public static Label Heading(string text) =>
-        new() { Text = text, AutoSize = true, Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.Black, Margin = new Padding(0, 0, 0, 12) };
+        new() { Text = text, AutoSize = true, Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Theme.Text, Margin = new Padding(0, 0, 0, 14) };
 
     public static bool EditRecord(string title, string initialTitle, string initialDescription,
         out string newTitle, out string newDescription)

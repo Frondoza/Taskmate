@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     status VARCHAR(20) NOT NULL DEFAULT 'Pending',
     start_date DATETIME NULL,
     due_date DATETIME NULL,
+    announced_for DATE NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
     FOREIGN KEY (category_id) REFERENCES categories(category_id) ON DELETE SET NULL

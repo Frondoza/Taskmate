@@ -1,82 +1,35 @@
-﻿
 using TaskMate.Utilities;
 
 namespace TaskMate
 {
     public partial class LoginForm : Form
     {
-        private TextBox txtEmail = new();
-        private TextBox txtPassword = new();
+        private readonly TextBox txtEmail = new();
+        private readonly TextBox txtPassword = new() { UseSystemPasswordChar = true };
+        private readonly AuthCard card;
 
         public LoginForm()
         {
             InitializeComponent();
-
             Text = "TaskMate - Login";
-            Width = 400;
-            Height = 300;
             StartPosition = FormStartPosition.CenterScreen;
 
-            Label lblTitle = new()
-            {
-                Text = "TaskMate Login",
-                Left = 120,
-                Top = 25,
-                Width = 200,
-                Font = new Font("Arial", 16, FontStyle.Bold)
-            };
+            card = new AuthCard("TaskMate", "Log in to see your tasks", "Log in", "New here? Create an account",
+                ("Email", txtEmail), ("Password", txtPassword));
+            card.ShowIn(this);
+            card.SubmitButton.Click += BtnLogin_Click;
+            card.Link.LinkClicked += (_, _) => OpenRegister();
+        }
 
-            Label lblEmail = new()
-            {
-                Text = "Email:",
-                Left = 50,
-                Top = 85,
-                Width = 80
-            };
+        private void OpenRegister()
+        {
+            using RegisterForm registerForm = new();
+            if (registerForm.ShowDialog(this) != DialogResult.OK) return;
 
-            txtEmail.SetBounds(130, 80, 200, 25);
-
-            Label lblPassword = new()
-            {
-                Text = "Password:",
-                Left = 50,
-                Top = 125,
-                Width = 80
-            };
-
-            txtPassword.SetBounds(130, 120, 200, 25);
-            txtPassword.UseSystemPasswordChar = true;
-
-            Button btnLogin = new()
-            {
-                Text = "Login",
-                Left = 130,
-                Top = 165,
-                Width = 95
-            };
-
-            Button btnRegister = new()
-            {
-                Text = "Register",
-                Left = 235,
-                Top = 165,
-                Width = 95
-            };
-
-            btnLogin.Click += BtnLogin_Click;
-
-            btnRegister.Click += (sender, e) =>
-            {
-                using RegisterForm registerForm = new();
-                registerForm.ShowDialog();
-            };
-
-            Controls.AddRange(new Control[]
-            {
-                lblTitle, lblEmail, txtEmail,
-                lblPassword, txtPassword,
-                btnLogin, btnRegister
-            });
+            txtEmail.Text = registerForm.Email;
+            txtPassword.Clear();
+            card.ShowSuccess("Account created. You can log in now.");
+            txtPassword.Focus();
         }
 
         private void BtnLogin_Click(object? sender, EventArgs e)
@@ -88,7 +41,7 @@ namespace TaskMate
 
             if (userId == null)
             {
-                MessageBox.Show("Invalid email or password.");
+                card.ShowError("Invalid email or password.");
                 return;
             }
 

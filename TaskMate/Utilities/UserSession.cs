@@ -13,6 +13,8 @@ internal static class UserSession
         UserName = userName;
     }
 
+    public static void Rename(string userName) => UserName = userName;
+
     public static void Logout()
     {
         UserId = null;

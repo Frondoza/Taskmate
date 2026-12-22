@@ -134,6 +134,7 @@ internal static class Database
         EnsureColumn(connection, "tasks", "category_id", "INT NULL");
         EnsureColumn(connection, "tasks", "start_date", "DATETIME NULL");
         EnsureColumn(connection, "tasks", "created_at", "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP");
+        EnsureColumn(connection, "tasks", "announced_for", "DATE NULL");
         EnsureColumn(connection, "users", "password_hash", "VARCHAR(255) NULL");
 
         using var seed = new MySqlCommand(
