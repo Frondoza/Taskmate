@@ -94,13 +94,23 @@ internal sealed class ScheduleEditorForm : Form
 {
     private readonly TextBox title = new() { Dock = DockStyle.Fill };
     private readonly TextBox description = new() { Dock = DockStyle.Fill, Multiline = true, ScrollBars = ScrollBars.Vertical };
-    private readonly DateTimePicker start = new() { Dock = DockStyle.Fill, Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd HH:mm" };
-    private readonly DateTimePicker end = new() { Dock = DockStyle.Fill, Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy-MM-dd HH:mm" };
-    public string TitleValue => title.Text.Trim();
-    public string DescriptionValue => description.Text.Trim();
-    public DateTime StartValue => start.Value;
-    public DateTime EndValue => end.Value;
+   private readonly DateTimePicker start = new()
+{
+    Dock = DockStyle.Fill,
+    Format = DateTimePickerFormat.Custom,
+    CustomFormat = "yyyy-MM-dd hh:mm tt"
+};
 
+private readonly DateTimePicker end = new()
+{
+    Dock = DockStyle.Fill,
+    Format = DateTimePickerFormat.Custom,
+    CustomFormat = "yyyy-MM-dd hh:mm tt"
+};
+public string TitleValue => title.Text.Trim();
+public string DescriptionValue => description.Text.Trim();
+public DateTime StartValue => start.Value;
+public DateTime EndValue => end.Value;
     public ScheduleEditorForm(string t, string d, DateTime s, DateTime e)
     {
         Text = "Schedule"; BackColor = Theme.Surface; ClientSize = new Size(510, 350); StartPosition = FormStartPosition.CenterParent; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false;

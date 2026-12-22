@@ -10,11 +10,13 @@ public partial class taskMateApp : Form
     private Button tasksButton = null!;
     private Button schedulesButton = null!;
     private readonly System.Windows.Forms.Timer announcementTimer = new() { Interval = 30_000 };
+    private readonly DeadlineReminder deadlineReminder;
     private bool announcing;
 
     public taskMateApp()
     {
         InitializeComponent();
+        deadlineReminder = new DeadlineReminder(this);
         Text = "TaskMate";
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(850, 600);
@@ -23,16 +25,27 @@ public partial class taskMateApp : Form
         label2.ForeColor = Theme.Text;
         UiHelpers.StyleButton(AddTaskBtn, primary: true);
         AddNavigationButtons();
+        
         AddUserMenu();
         ShowTasks();
         announcementTimer.Tick += (_, _) => AnnounceDueTasks();
-        Shown += (_, _) => { AnnounceDueTasks(); announcementTimer.Start(); };
-        FormClosed += (_, _) => announcementTimer.Dispose();
+        Shown += (_, _) =>
+{
+    AnnounceDueTasks();
+    announcementTimer.Start();
+    deadlineReminder.Start();
+};
+       FormClosed += (_, _) =>
+{
+    announcementTimer.Dispose();
+    deadlineReminder.Dispose();
+};
     }
 
     private void AddNavigationButtons()
     {
         tasksButton = new Button { Text = "Tasks", Location = new Point(12, 152), Size = new Size(136, 36) };
+
         schedulesButton = new Button { Text = "Schedules", Location = new Point(12, 196), Size = new Size(136, 36) };
         panel1.Controls.Add(tasksButton);
         panel1.Controls.Add(schedulesButton);
